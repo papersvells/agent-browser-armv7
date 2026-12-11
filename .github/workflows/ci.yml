@@ -236,6 +236,38 @@ jobs:
           RUST_MIN_STACK: 8388608
         run: cargo test --profile ci-test --manifest-path cli/Cargo.toml --target ${{ matrix.target }}
 
+  rust-armv7:
+    name: Rust (Linux ARMv7)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+
+      - name: Install ARM hard-float compiler and emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross qemu-user
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cli
+          key: armv7-unknown-linux-gnueabihf
+          cache-on-failure: true
+
+      - name: Build ARMv7 binary
+        env:
+          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+        run: cargo build --locked --profile ci --manifest-path cli/Cargo.toml --target armv7-unknown-linux-gnueabihf
+
+      - name: Run ARMv7 binary under QEMU
+        run: qemu-arm -cpu cortex-a7 -L /usr/arm-linux-gnueabihf cli/target/armv7-unknown-linux-gnueabihf/ci/agent-browser --version
+
   native-e2e:
     name: Native E2E Tests
     runs-on: ubuntu-latest

@@ -63,6 +63,29 @@ pnpm link --global
 agent-browser install
 ```
 
+### Linux ARMv7
+
+For 32-bit ARMv7 Linux with glibc and the hard-float ABI (`armhf`), build the native CLI from source. Install Rust with [rustup](https://rustup.rs/) on your build host, and use a cross-toolchain with a glibc version no newer than the one on your device. On a Debian build host that matches the device's Debian release, install `gcc-arm-linux-gnueabihf` and `libc6-dev-armhf-cross`. Then run these commands from the repository root:
+
+```bash
+rustup target add armv7-unknown-linux-gnueabihf
+CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc \
+  cargo build --locked --profile ci --manifest-path cli/Cargo.toml --target armv7-unknown-linux-gnueabihf
+```
+
+Copy `cli/target/armv7-unknown-linux-gnueabihf/ci/agent-browser` to your device and run `./agent-browser --version` to check that it starts. To include the dashboard, run `pnpm install --frozen-lockfile --filter dashboard` and `pnpm build:dashboard` on the build host before compiling the CLI.
+
+Chrome for Testing doesn't publish an ARMv7 browser. If your device's distribution provides Chromium, install it through the distribution's package manager and pass its executable path. Adjust `/usr/bin/chromium` if your distribution uses a different path:
+
+```bash
+export AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
+./agent-browser open https://example.com
+./agent-browser snapshot -i
+./agent-browser close
+```
+
+If Chromium is unavailable on the device, [connect to a browser running elsewhere with CDP](/cdp-mode).
+
 ## Windows browser sessions
 
 Headless Chrome runs on a private Windows desktop. This prevents hidden browser windows from leaving visible rectangles on your desktop, including with affected Chrome 150 builds. It applies to bundled and custom Chrome executables and to windows created later in the session. Automation, screenshots, and GPU rendering continue through CDP.
