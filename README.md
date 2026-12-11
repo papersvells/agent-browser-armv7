@@ -103,7 +103,7 @@ Flags, environment variables, and `agent-browser.json` are documented in [Config
 
 ## Platforms
 
-Native binaries ship for macOS (ARM64, x64), Linux (ARM64, x64, glibc and musl), and Windows (x64). The npm package picks the right binary for the host.
+Native binaries ship for macOS (ARM64, x64), Linux (ARM64, x64, glibc and musl), and Windows (x64). This fork also publishes a Linux ARMv7 binary. Install it on Raspberry Pi OS (32-bit) with the [ARMv7 installer](scripts/install-armv7.sh). On supported platforms, the npm package picks the matching binary.
 
 ## Development
 

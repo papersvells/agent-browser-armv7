@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const installer = fileURLToPath(new URL('../scripts/install-armv7.sh', import.meta.url));
+
+async function setup(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-browser-armv7-installer-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const commands = join(directory, 'commands');
+  await mkdir(commands);
+  return { directory, commands };
+}
+
+async function fakeCommand(directory, name, body) {
+  const path = join(directory, name);
+  await writeFile(path, `#!/bin/sh\n${body}\n`);
+  await chmod(path, 0o755);
+  return path;
+}
+
+test('ARMv7 installer downloads the latest binary to INSTALL_DIR without compiling it', async (t) => {
+  const { directory, commands } = await setup(t);
+  const fixture = join(directory, 'binary');
+  const urlLog = join(directory, 'download-url');
+  const installDir = join(directory, 'install');
+  await writeFile(fixture, 'prebuilt ARM binary');
+  await fakeCommand(commands, 'uname', 'case "$1" in -s) echo Linux ;; -m) echo armv7l ;; *) exit 1 ;; esac');
+  await fakeCommand(commands, 'dpkg', 'echo armhf');
+  await fakeCommand(commands, 'getconf', 'echo "glibc 2.31"');
+  await fakeCommand(commands, 'curl', `
+while [ "$#" -gt 0 ]; do
+  case "$1" in https://*) url="$1" ;; esac
+  if [ "$1" = "--output" ]; then output="$2"; shift 2
+  else shift
+  fi
+done
+cp "$FIXTURE" "$output"
+printf "%s" "$url" > "$URL_LOG"
+`);
+
+  const result = spawnSync('bash', [installer], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${commands}:${process.env.PATH}`,
+      HOME: directory,
+      INSTALL_DIR: installDir,
+      AGENT_BROWSER_REPOSITORY: 'papersvells/agent-browser-armv7',
+      FIXTURE: fixture,
+      URL_LOG: urlLog,
+    },
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  const installed = join(installDir, 'agent-browser');
+  assert.equal(await readFile(installed, 'utf8'), 'prebuilt ARM binary');
+  assert.equal((await stat(installed)).mode & 0o777, 0o755);
+  assert.equal(
+    await readFile(urlLog, 'utf8'),
+    'https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7',
+  );
+});
+
+test('ARMv7 installer rejects a non-ARMv7 host before downloading', async (t) => {
+  const { directory, commands } = await setup(t);
+  await fakeCommand(commands, 'uname', 'case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; *) exit 1 ;; esac');
+
+  const result = spawnSync('bash', [installer], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${commands}:${process.env.PATH}`, HOME: directory },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /requires ARMv7, detected x86_64/);
+});
+
+test('ARMv7 installer rejects glibc older than 2.28', async (t) => {
+  const { directory, commands } = await setup(t);
+  await fakeCommand(commands, 'uname', 'case "$1" in -s) echo Linux ;; -m) echo armv7l ;; *) exit 1 ;; esac');
+  await fakeCommand(commands, 'dpkg', 'echo armhf');
+  await fakeCommand(commands, 'getconf', 'echo "glibc 2.27"');
+
+  const result = spawnSync('bash', [installer], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${commands}:${process.env.PATH}`, HOME: directory },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /requires glibc 2\.28 or newer/);
+});
+
+test('ARMv7 installer does not install an empty download', async (t) => {
+  const { directory, commands } = await setup(t);
+  const installDir = join(directory, 'install');
+  await fakeCommand(commands, 'uname', 'case "$1" in -s) echo Linux ;; -m) echo armv7l ;; *) exit 1 ;; esac');
+  await fakeCommand(commands, 'dpkg', 'echo armhf');
+  await fakeCommand(commands, 'getconf', 'echo "glibc 2.31"');
+  await fakeCommand(commands, 'curl', `
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "--output" ]; then output="$2"; shift 2; else shift; fi
+done
+: > "$output"
+`);
+
+  const result = spawnSync('bash', [installer], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${commands}:${process.env.PATH}`, HOME: directory, INSTALL_DIR: installDir },
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /download was empty/);
+  await assert.rejects(readFile(join(installDir, 'agent-browser')));
+});
