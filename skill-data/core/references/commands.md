@@ -17,6 +17,8 @@ agent-browser --version
 
 Use `agent-browser upgrade` to reinstall the latest SHA-256 verified ARMv7 release. Skip npm and `agent-browser install` on ARMv7.
 
+For PicoClaw, run `bash install-armv7.sh --picoclaw` and use `./skills/agent-browser-armv7/browser` from the workspace. The launcher passes `--low-memory` on every call. The CLI automatically selects this profile on 32-bit ARM Linux with at most 1 GiB of RAM. Use `AGENT_BROWSER_LOW_MEMORY=1` to enable it elsewhere or `--low-memory false` to disable it. Switching restarts the daemon. The default limits are `--max-sessions 1` and `--idle-timeout 90s`. Use `open` in the current tab instead of `tab new`, `window new`, or `click --new-tab`. Finish with `close`.
+
 On other supported Linux systems, `agent-browser install --with-deps` installs system dependencies with the detected package manager. It runs that package manager directly as root and uses `sudo` for non-root users. If you are not root and `sudo` is unavailable, it reports that root privileges or `sudo` are required.
 
 ## Navigation

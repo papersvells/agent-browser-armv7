@@ -634,6 +634,22 @@ fn build_chrome_args(options: &LaunchOptions) -> Result<ChromeArgs, String> {
         "--metrics-recording-only".to_string(),
     ];
 
+    if std::env::var("AGENT_BROWSER_LOW_MEMORY").as_deref() == Ok("1") {
+        // Let Chromium throttle background work and keep popup blocking enabled.
+        args.retain(|arg| {
+            !matches!(
+                arg.as_str(),
+                "--disable-backgrounding-occluded-windows"
+                    | "--disable-renderer-backgrounding"
+                    | "--disable-popup-blocking"
+            )
+        });
+        args.push("--renderer-process-limit=1".into());
+        if options.extensions.as_ref().is_none_or(Vec::is_empty) {
+            args.push("--disable-extensions".into());
+        }
+    }
+
     if !options.smooth_scrolling {
         args.push("--disable-smooth-scrolling".to_string());
     }

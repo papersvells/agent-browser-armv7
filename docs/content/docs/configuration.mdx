@@ -353,6 +353,10 @@ These environment variables configure additional daemon and runtime behavior:
 
 Invalid `--max-output` and `AGENT_BROWSER_MAX_OUTPUT` values emit a warning and leave the existing output limit unchanged. Invalid `--max-sessions`, `AGENT_BROWSER_MAX_SESSIONS`, and `maxSessions` values emit a warning and are ignored, so the next source applies.
 
+On 32-bit ARM Linux with at most 1 GiB of RAM, the CLI enables `--low-memory` automatically. Set `AGENT_BROWSER_LOW_MEMORY=1` for all commands or start `agent-browser --low-memory mcp` for an MCP server. Use `--low-memory false` or `AGENT_BROWSER_LOW_MEMORY=0` to opt out. Changing profiles restarts the session daemon, so keep the setting consistent across calls.
+
+The profile defaults to `--max-sessions 1` and `--idle-timeout 90s`. Explicit limits take precedence. It rejects `tab new`, `window new`, and `click --new-tab`. Local Chromium launches request one renderer and disable extensions unless you supply extensions. This is not a hard memory cap.
+
 ## Error Handling
 
 - **Auto-discovered config files** (`~/.agent-browser/config.json`, `./agent-browser.json`) that are missing are silently ignored.

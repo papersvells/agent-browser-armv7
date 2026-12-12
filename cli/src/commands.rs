@@ -5310,6 +5310,7 @@ mod tests {
             content_boundaries: false,
             max_output: None,
             max_sessions: None,
+            low_memory: false,
             allowed_domains: None,
             capture: None,
             action_policy: None,

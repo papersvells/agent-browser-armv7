@@ -230,6 +230,7 @@ pub(super) fn check(checks: &mut Vec<Check>, opts: &DoctorOptions) {
         no_auto_dialog: false,
         plugins: None,
         max_sessions: None,
+        low_memory: false,
         close_exempt: false,
     };
 

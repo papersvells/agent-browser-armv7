@@ -692,6 +692,8 @@ pub fn load_config(args: &[String]) -> Result<Config, String> {
 
 #[cfg_attr(test, derive(Debug))]
 pub struct Flags {
+    /// Conserve Chromium resources and reject explicit requests for extra tabs.
+    pub low_memory: bool,
     pub json: bool,
     pub headed: bool,
     pub debug: bool,
@@ -929,6 +931,24 @@ pub fn parse_flags(args: &[String]) -> Flags {
     })
 }
 
+/// MemTotal excludes memory reserved by the firmware on a 1 GiB Raspberry Pi.
+fn small_arm_host() -> bool {
+    if !cfg!(all(target_os = "linux", target_arch = "arm")) {
+        return false;
+    }
+    fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|info| {
+            info.lines()
+                .find_map(|line| line.strip_prefix("MemTotal:"))?
+                .split_whitespace()
+                .next()?
+                .parse::<u64>()
+                .ok()
+        })
+        .is_some_and(|kb| (1..=1024 * 1024).contains(&kb))
+}
+
 /// Parse flags and return errors when the selected config cannot be loaded.
 pub fn try_parse_flags(args: &[String]) -> Result<Flags, String> {
     let config = load_config(args)?;
@@ -1016,6 +1036,7 @@ pub fn try_parse_flags(args: &[String]) -> Result<Flags, String> {
     let configured_proxy = env::var("AGENT_BROWSER_PROXY").ok().or(config.proxy);
     let mut explicit_proxy = None;
     let mut flags = Flags {
+        low_memory: env_var_bool("AGENT_BROWSER_LOW_MEMORY").unwrap_or_else(small_arm_host),
         json: env_var_is_truthy("AGENT_BROWSER_JSON") || config.json.unwrap_or(false),
         headed: env_var_is_truthy("AGENT_BROWSER_HEADED") || config.headed.unwrap_or(false),
         debug: env_var_is_truthy("AGENT_BROWSER_DEBUG") || config.debug.unwrap_or(false),
@@ -1222,6 +1243,13 @@ pub fn try_parse_flags(args: &[String]) -> Result<Flags, String> {
             "--json" => {
                 let (val, consumed) = parse_bool_arg(args, i);
                 flags.json = val;
+                if consumed {
+                    i += 1;
+                }
+            }
+            "--low-memory" => {
+                let (val, consumed) = parse_bool_arg(args, i);
+                flags.low_memory = val;
                 if consumed {
                     i += 1;
                 }
@@ -1743,6 +1771,10 @@ pub fn try_parse_flags(args: &[String]) -> Result<Flags, String> {
         i += 1;
     }
     flags.proxy = resolve_proxy(explicit_proxy.as_deref(), configured_proxy.as_deref());
+    if flags.low_memory {
+        flags.max_sessions.get_or_insert(1);
+        flags.idle_timeout.get_or_insert_with(|| "90000".into());
+    }
 
     // The policy is stored with the session and read again by later daemons,
     // which start in whatever directory their command ran from.
@@ -1792,6 +1824,7 @@ pub fn before_end_of_options(args: &[String]) -> &[String] {
 
 // Boolean flags that optionally take true/false
 pub(crate) const GLOBAL_BOOL_FLAGS: &[&str] = &[
+    "--low-memory",
     "--json",
     "--headed",
     "--webgpu",
@@ -2511,6 +2544,32 @@ mod tests {
     fn test_clean_args_removes_idle_timeout_before_command() {
         let cleaned = clean_args(&args("--idle-timeout 10s open example.com"));
         assert_eq!(cleaned, vec!["open", "example.com"]);
+    }
+
+    #[test]
+    fn low_memory_defaults_do_not_replace_explicit_limits() {
+        let guard = EnvGuard::new(&[
+            "AGENT_BROWSER_MAX_SESSIONS",
+            "AGENT_BROWSER_IDLE_TIMEOUT_MS",
+            "AGENT_BROWSER_LOW_MEMORY",
+        ]);
+        guard.remove("AGENT_BROWSER_MAX_SESSIONS");
+        guard.remove("AGENT_BROWSER_IDLE_TIMEOUT_MS");
+        guard.set("AGENT_BROWSER_LOW_MEMORY", "1");
+        assert!(parse_flags(&args("open example.com")).low_memory);
+        guard.set("AGENT_BROWSER_LOW_MEMORY", "0");
+        let input = args("--low-memory open example.com");
+        let flags = parse_flags(&input);
+        assert!(flags.low_memory);
+        assert_eq!(flags.max_sessions, Some(1));
+        assert_eq!(flags.idle_timeout.as_deref(), Some("90000"));
+        assert_eq!(clean_args(&input), args("open example.com"));
+        let flags = parse_flags(&args(
+            "--max-sessions 2 --low-memory --idle-timeout 3m open",
+        ));
+        assert_eq!(flags.max_sessions, Some(2));
+        assert_eq!(flags.idle_timeout.as_deref(), Some("180000"));
+        assert!(!parse_flags(&args("--low-memory false open")).low_memory);
     }
 
     #[test]

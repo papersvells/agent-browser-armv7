@@ -2903,6 +2903,7 @@ fn call_cli_tool_at(
 /// ceiling it enforces on the CLI subprocesses it starts.
 #[derive(Debug, Clone)]
 struct ServerSettings {
+    low_memory: bool,
     content_boundaries: bool,
     max_output: Option<usize>,
     pinned_session: Option<String>,
@@ -2933,6 +2934,7 @@ impl ServerSettings {
             // positive cap in the server's environment or config reach the
             // subprocess after the server's command line said otherwise.
             max_sessions: flags.max_sessions,
+            low_memory: flags.low_memory,
         }
     }
 
@@ -2944,6 +2946,7 @@ impl ServerSettings {
             content_boundaries: false,
             max_output: None,
             pinned_session: env::var("AGENT_BROWSER_SESSION").ok(),
+            low_memory: env::var("AGENT_BROWSER_LOW_MEMORY").as_deref() == Ok("1"),
             // `0` is kept here too, so the override means the same thing with
             // and without a started server.
             max_sessions: env::var(crate::admission::MAX_SESSIONS_ENV)
@@ -5309,6 +5312,14 @@ fn run_cli(args: &[String], stdin_body: Option<String>, timeout_ms: u64) -> Resu
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     let mut command = Command::new(exe);
     command.args(args);
+    command.env(
+        "AGENT_BROWSER_LOW_MEMORY",
+        if server_settings().low_memory {
+            "1"
+        } else {
+            "0"
+        },
+    );
     // The server's ceiling is resolved once from its own flags, environment, or
     // config, so every tool call it starts carries the same one. Without this,
     // `agent-browser --max-sessions 1 mcp ...` would accept the flag and only
@@ -10675,6 +10686,7 @@ mod flag_shaped_values {
             content_boundaries: false,
             max_output: None,
             pinned_session: pinned_session.map(str::to_string),
+            low_memory: false,
             max_sessions: None,
         }
     }
@@ -10684,6 +10696,16 @@ mod flag_shaped_values {
             max_sessions: Some(max_sessions),
             ..pinned(pinned_session)
         }
+    }
+
+    #[test]
+    fn low_memory_server_keeps_the_cli_session_limit() {
+        let guard = crate::test_utils::EnvGuard::new(&["AGENT_BROWSER_MAX_SESSIONS"]);
+        guard.remove("AGENT_BROWSER_MAX_SESSIONS");
+        let flags = crate::flags::parse_flags(&["--low-memory".into(), "mcp".into()]);
+        let settings = ServerSettings::from_flags(&flags);
+        assert!(settings.low_memory);
+        assert_eq!(settings.max_sessions, Some(1));
     }
 
     /// `--max-sessions 0` is the explicit unlimited override and stays in the

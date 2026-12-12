@@ -48,6 +48,8 @@ impl Fixture {
             .env("XDG_CACHE_HOME", root.join("cache"))
             .env("XDG_DATA_HOME", root.join("data"))
             .env("AGENT_BROWSER_SOCKET_DIR", root.join("s"))
+            // Version warnings arrive asynchronously and are not part of eval parity.
+            .env("AGENT_BROWSER_NO_VERSION_CHECK", "1")
             .env("NO_COLOR", "1")
             .current_dir(root)
             .args(["--session", "batch-test"])

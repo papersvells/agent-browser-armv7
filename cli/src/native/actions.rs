@@ -5250,6 +5250,15 @@ async fn execute_command_inner(
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    // Keep explicit tab creation out of low-memory sessions, including batches.
+    if (matches!(action, "tab_new" | "window_new") || cmd["newTab"] == true)
+        && env::var("AGENT_BROWSER_LOW_MEMORY").as_deref() == Ok("1")
+    {
+        return error_response(
+            &id,
+            "Low-memory mode blocks new tabs and windows. Use open in the current tab.",
+        );
+    }
     // Unlike normal auth login, no-navigation mode must never launch a
     // browser or manufacture an about:blank page to satisfy the command.
     let auth_login_no_navigate = is_auth_login_no_navigate(cmd);

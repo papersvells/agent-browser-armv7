@@ -86,6 +86,22 @@ agent-browser close
 
 If Chromium is unavailable on the device, [connect to a browser running elsewhere with CDP](/cdp-mode).
 
+### PicoClaw on Raspberry Pi 2
+
+Run the downloaded installer as the account that runs PicoClaw. Set `PICOCLAW_WORKSPACE` first if you use a custom workspace.
+
+```bash
+bash install-armv7.sh --picoclaw
+cd "${PICOCLAW_WORKSPACE:-$HOME/.picoclaw/workspace}"
+./skills/agent-browser-armv7/browser open https://example.com
+./skills/agent-browser-armv7/browser snapshot -i
+./skills/agent-browser-armv7/browser close
+```
+
+The installer adds a local skill and a launcher that selects `--low-memory` on each call. PicoClaw needs permission to execute the launcher from its workspace. Restart PicoClaw if the skill doesn't appear. The CLI looks for `chromium-browser` and `chromium` on the process's `PATH`. If necessary, set `AGENT_BROWSER_EXECUTABLE_PATH` in the PicoClaw service environment.
+
+The profile defaults to one session per socket directory and closes an idle session after 90 seconds. It blocks explicit new tabs and windows, allows Chromium to throttle background work, and requests one renderer process. Browser-created tabs and complex pages can still use additional memory. Close the browser after each task. For heavier sites, run the browser on another machine and connect through CDP.
+
 ## Windows browser sessions
 
 Headless Chrome runs on a private Windows desktop. This prevents hidden browser windows from leaving visible rectangles on your desktop, including with affected Chrome 150 builds. It applies to bundled and custom Chrome executables and to windows created later in the session. Automation, screenshots, and GPU rendering continue through CDP.

@@ -515,6 +515,7 @@ pub struct DaemonOptions<'a> {
     /// `Some(0)` both mean unlimited. Never part of the daemon config
     /// fingerprint: changing the ceiling must not restart a running daemon.
     pub max_sessions: Option<usize>,
+    pub low_memory: bool,
     /// Whether this start answers a `close`, which the ceiling never refuses
     /// because refusing it would block the cleanup that frees a slot. The
     /// daemon records the exemption, so a later command for the session
@@ -562,6 +563,7 @@ impl DaemonOptions<'static> {
             no_auto_dialog: false,
             plugins: None,
             max_sessions: None,
+            low_memory: false,
             // A daemon started only to close its session is exempt from the
             // ceiling, and it records that exemption while it runs.
             close_exempt: true,
@@ -688,6 +690,10 @@ fn apply_daemon_env(cmd: &mut Command, session: &str, opts: &DaemonOptions) {
     if let Some(plugins) = opts.plugins {
         cmd.env("AGENT_BROWSER_PLUGINS", plugins);
     }
+    cmd.env(
+        "AGENT_BROWSER_LOW_MEMORY",
+        if opts.low_memory { "1" } else { "0" },
+    );
     // The resolved ceiling is authoritative: a flag or config value must
     // replace whatever the shell, MCP server, or config discovery passed down.
     cmd.env_remove(crate::admission::MAX_SESSIONS_ENV);
@@ -718,6 +724,7 @@ fn daemon_config_fingerprint(opts: &DaemonOptions) -> String {
 fn daemon_config_json(opts: &DaemonOptions) -> String {
     json!({
         "debug": opts.debug,
+        "low_memory": opts.low_memory,
         "action_policy": opts.action_policy,
         "confirm_actions": opts.confirm_actions,
         "idle_timeout": opts.idle_timeout,
@@ -728,15 +735,16 @@ fn daemon_config_json(opts: &DaemonOptions) -> String {
 }
 
 /// Whether the running daemon's stored config satisfies this invocation.
-/// Only `debug` needs a restart: it redirects the daemon's stderr at startup.
+/// Debug redirection and the memory profile are fixed at daemon startup.
 /// Every other option is a session setting the daemon applies in place when
 /// the command carries it.
 fn daemon_config_compatible(stored: &str, opts: &DaemonOptions) -> bool {
     let Ok(stored) = serde_json::from_str::<Value>(stored) else {
         // Config from an older CLI is a bare hash: compare it exactly.
-        return stored.trim() == daemon_config_fingerprint(opts);
+        return !opts.low_memory && stored.trim() == daemon_config_fingerprint(opts);
     };
     stored.get("debug") == Some(&Value::Bool(opts.debug))
+        && stored["low_memory"].as_bool().unwrap_or(false) == opts.low_memory
 }
 
 /// Default timeout the session's running daemon was started with, so a
@@ -2254,6 +2262,7 @@ mod tests {
             idle_timeout,
             default_timeout: None,
             no_auto_dialog,
+            low_memory: false,
             plugins: None,
             max_sessions: None,
             close_exempt: false,
@@ -2480,6 +2489,15 @@ mod tests {
 
         let bare_daemon = daemon_config_json(&test_daemon_options(None, false, None));
         assert!(daemon_config_compatible(&bare_daemon, &changed));
+    }
+
+    #[test]
+    fn memory_profile_change_requires_a_fresh_daemon() {
+        let mut opts = test_daemon_options(None, false, None);
+        let stored = daemon_config_json(&opts);
+        opts.low_memory = true;
+        assert!(!daemon_config_compatible(&stored, &opts));
+        assert!(daemon_config_compatible(&daemon_config_json(&opts), &opts));
     }
 
     #[test]

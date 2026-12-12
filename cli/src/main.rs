@@ -2219,6 +2219,7 @@ fn main() {
         engine: flags.engine.as_deref(),
         pin_tab: flags.pin_tab,
         idle_timeout: flags.idle_timeout.as_deref(),
+        low_memory: flags.low_memory,
         default_timeout: flags.default_timeout,
         no_auto_dialog: flags.no_auto_dialog,
         plugins: Some(plugin_registry_json.as_str()),

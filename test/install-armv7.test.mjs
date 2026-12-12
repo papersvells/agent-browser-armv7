@@ -36,7 +36,7 @@ test('ARMv7 installer downloads the latest binary to INSTALL_DIR without compili
   const fixture = join(directory, 'binary');
   const urlLog = join(directory, 'download-url');
   const installDir = join(directory, 'install');
-  const contents = '#!/bin/sh\n[ "$1" = "--version" ]\n';
+  const contents = '#!/bin/sh\nprintf "%s\\n" "$@"\n';
   await writeFile(fixture, contents);
   await fakeCommand(commands, 'uname', 'case "$1" in -s) echo Linux ;; -m) echo armv7l ;; *) exit 1 ;; esac');
   await fakeCommand(commands, 'dpkg', 'echo armhf');
@@ -74,6 +74,28 @@ esac
     await readFile(urlLog, 'utf8'),
     'https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7',
   );
+  const workspace = join(directory, 'custom workspace');
+  const pico = spawnSync('bash', [installer, '--picoclaw'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${commands}:${process.env.PATH}`,
+      HOME: directory,
+      PICOCLAW_WORKSPACE: workspace,
+      INSTALL_DIR: join(directory, 'bin with spaces'),
+      FIXTURE: fixture,
+      URL_LOG: urlLog,
+    },
+  });
+  assert.equal(pico.status, 0, pico.stderr);
+  const skill = join(workspace, 'skills/agent-browser-armv7');
+  assert.match(await readFile(join(skill, 'SKILL.md'), 'utf8'), /name: agent-browser-armv7/);
+  const run = spawnSync('./skills/agent-browser-armv7/browser', ['fill', '@e1', 'two words'], {
+    cwd: workspace,
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, '--low-memory\nfill\n@e1\ntwo words\n');
 });
 
 test('a checksum mismatch preserves the installed binary on armhf with a 64-bit kernel', async (t) => {

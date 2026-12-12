@@ -26,6 +26,8 @@ agent-browser --version
 
 Install Chromium through your distribution and set `AGENT_BROWSER_EXECUTABLE_PATH` to its path, usually `/usr/bin/chromium`. Run `agent-browser upgrade` to refresh the ARMv7 binary.
 
+For PicoClaw, run `bash install-armv7.sh --picoclaw` as the user running the agent. This installs the CLI and a skill under `~/.picoclaw/workspace/skills/agent-browser-armv7`. Set `PICOCLAW_WORKSPACE` for a custom workspace. From the workspace root, test `./skills/agent-browser-armv7/browser --version`. The launcher enables `--low-memory` on every call, with defaults of one session and 90 seconds of idle time.
+
 ### Other platforms
 
 ```bash
