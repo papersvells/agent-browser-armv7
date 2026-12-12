@@ -84,13 +84,13 @@ agent-browser snapshot -i
 agent-browser close
 ```
 
-If Chromium is unavailable on the device, [connect to a browser running elsewhere with CDP](/cdp-mode).
+To run Chromium on another computer, skip the local browser installation and `AGENT_BROWSER_EXECUTABLE_PATH`. Set `AGENT_BROWSER_CDP` in the client environment before starting a fresh session. For example, use `AGENT_BROWSER_CDP=9222` if a private tunnel forwards local port `9222` to the browser. See [CDP mode](/cdp-mode).
 
 ### PicoClaw on Raspberry Pi 2
 
 For MCP, use the standard ARMv7 installation above. Follow the [PicoClaw configuration example](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw) to launch `agent-browser --low-memory mcp` over stdio.
 
-For a workspace skill instead, run the downloaded installer with `--picoclaw` as the account that runs PicoClaw. Set `PICOCLAW_WORKSPACE` first if you use a custom workspace.
+For a workspace skill instead, run the downloaded installer with `--picoclaw` as the account that runs PicoClaw. Set `PICOCLAW_WORKSPACE` first if you use a custom workspace. The skill directs PicoClaw to try `web_fetch` for public text before starting Chromium. Remote connections use the runtime environment. The installer doesn't store the endpoint in the workspace.
 
 ```bash
 bash install-armv7.sh --picoclaw

@@ -15,7 +15,7 @@ dpkg --print-architecture   # expect armhf
 getconf GNU_LIBC_VERSION    # expect glibc 2.28 or later
 ```
 
-If you see `arm64`, use the [upstream installation instructions](https://agent-browser.dev/installation). On ARMv7, install Chromium from your distribution. Skip `agent-browser install` because Chrome for Testing has no ARMv7 build.
+If you see `arm64`, use the [upstream installation instructions](https://agent-browser.dev/installation). On ARMv7, skip `agent-browser install` because Chrome for Testing has no ARMv7 build. For a [remote browser](#use-a-remote-browser), install only `curl` on the Pi. For local browsing, install both packages:
 
 ```bash
 sudo apt update
@@ -49,7 +49,7 @@ The first snapshot should show `button "Start" [ref=e1]` and the second should s
 
 ## Connect PicoClaw
 
-Choose one integration. Use the built-in Model Context Protocol (MCP) server for structured tools, or the workspace skill if your agent runs shell commands.
+Choose one integration. Use the built-in Model Context Protocol (MCP) server for structured tools, or the workspace skill if your agent runs shell commands. For public page text, ask PicoClaw to try `web_fetch` first when available. The ARMv7 skill includes this instruction so a successful fetch avoids starting Chromium.
 
 ### MCP server
 
@@ -92,6 +92,25 @@ Restart PicoClaw to load `skills/agent-browser-armv7/SKILL.md`. Its `exec` tool 
 On 32-bit ARM Linux with at most 1 GiB of RAM, the CLI enables `--low-memory` automatically. To keep the profile consistent on other machines, set `AGENT_BROWSER_LOW_MEMORY=1` in the agent's environment. Set it to `0` to opt out of automatic detection. Switching profiles restarts the daemon.
 
 The profile defaults to one session per socket directory and closes it after 90 seconds of inactivity. It rejects `tab new`, `window new`, and `click --new-tab`. Local Chromium gets a request to use one renderer, but websites can still open windows or consume more memory. Prefer text snapshots and close the browser after each task. For heavy pages, [connect to a remote browser](https://agent-browser.dev/cdp-mode).
+
+### Use a remote browser
+
+To keep Chromium off the Pi, use a dedicated browser on another computer. The installer downloads only the CLI. This example assumes a private tunnel already forwards port `9222` on the Pi to the browser's Chrome DevTools Protocol (CDP) endpoint. Keep the debugging port private because it grants control of the browser.
+
+Start with a fresh session. Run these commands on the Pi, then repeat the [quick start](#quick-start) in the same shell:
+
+```bash
+agent-browser close
+export AGENT_BROWSER_CDP=9222
+```
+
+For the workspace skill, set `AGENT_BROWSER_CDP` in the PicoClaw service environment. For MCP, add this field alongside `command` and `args` in the `agent-browser` server object:
+
+```json
+{ "env": { "AGENT_BROWSER_CDP": "9222" } }
+```
+
+Restart PicoClaw. The low-memory profile limits CLI sessions and explicit tab creation, but it can't change the launch flags of an already running browser.
 
 ## Update
 

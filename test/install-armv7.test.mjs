@@ -82,13 +82,19 @@ esac
       PATH: `${commands}:${process.env.PATH}`,
       HOME: directory,
       PICOCLAW_WORKSPACE: workspace,
+      AGENT_BROWSER_CDP: 'https://private-endpoint.invalid',
       INSTALL_DIR: join(directory, 'bin with spaces'),
       FIXTURE: fixture,
       URL_LOG: urlLog,
     },
   });
   assert.equal(pico.status, 0, pico.stderr);
+  assert.match(pico.stdout, /AGENT_BROWSER_CDP/);
   const skill = join(workspace, 'skills/agent-browser-armv7');
+  for (const file of ['browser', 'SKILL.md']) {
+    assert.doesNotMatch(await readFile(join(skill, file), 'utf8'), /private-endpoint/);
+  }
+  assert.doesNotMatch(pico.stdout + pico.stderr, /private-endpoint/);
   assert.match(await readFile(join(skill, 'SKILL.md'), 'utf8'), /name: agent-browser-armv7/);
   const run = spawnSync('./skills/agent-browser-armv7/browser', ['fill', '@e1', 'two words'], {
     cwd: workspace,

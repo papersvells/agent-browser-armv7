@@ -6,14 +6,15 @@ These commands reject unknown flags and use the same `--` boundary. Navigation: 
 
 ## Linux dependencies
 
-On Raspberry Pi OS (32-bit ARMv7, `armhf`, glibc 2.28+), install Chromium through the distribution and run:
+On Raspberry Pi OS (32-bit ARMv7, `armhf`, glibc 2.28+), use system Chromium or an operator-provided CDP endpoint. Install the CLI:
 
 ```bash
 curl -fsSL https://github.com/papersvells/agent-browser-armv7/releases/latest/download/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
 export PATH="$HOME/.local/bin:$PATH"
-export AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
 agent-browser --version
 ```
+
+For local browsing, install Chromium through the distribution. For remote browsing, use the operator's `AGENT_BROWSER_CDP` setting. For public text in PicoClaw, try `web_fetch` first if available. Use the browser for dynamic content and interactions.
 
 Close the session before running `agent-browser upgrade` to install the latest SHA-256 verified ARMv7 binary. Skip npm and `agent-browser install` on ARMv7.
 
