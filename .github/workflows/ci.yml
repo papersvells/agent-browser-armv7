@@ -238,7 +238,7 @@ jobs:
 
   rust-armv7:
     name: Rust (Linux ARMv7)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -260,17 +260,12 @@ jobs:
           key: armv7-unknown-linux-gnueabihf
           cache-on-failure: true
 
-      - name: Build ARMv7 binary
-        env:
-          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
-        run: cargo build --locked --profile ci --manifest-path cli/Cargo.toml --target armv7-unknown-linux-gnueabihf
-
-      - name: Run ARMv7 binary under QEMU
-        run: qemu-arm -cpu cortex-a7 -L /usr/arm-linux-gnueabihf cli/target/armv7-unknown-linux-gnueabihf/ci/agent-browser --version
+      - name: Build and verify ARMv7 with the release sysroot
+        run: bash scripts/build-armv7.sh
 
   native-e2e:
     name: Native E2E Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

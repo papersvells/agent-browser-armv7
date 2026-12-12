@@ -4701,7 +4701,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Upgrade agent-browser.",
+      "description": "Upgrade agent-browser. On Linux ARMv7, reinstall the latest SHA-256 verified fork release.",
       "inputSchema": {
         "properties": {
           "session": {
