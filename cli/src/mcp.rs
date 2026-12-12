@@ -2064,7 +2064,7 @@ fn parity_tools() -> Vec<Value> {
         tool(
             TOOL_UPGRADE,
             "Upgrade",
-            "Upgrade agent-browser.",
+            "Upgrade agent-browser. On Linux ARMv7, reinstall the latest SHA-256 verified fork release.",
             json!({}),
             &[],
         ),
@@ -9560,6 +9560,13 @@ mod tests {
                 "https://dashboard.example.com"
             ]
         );
+    }
+
+    #[test]
+    fn upgrade_tool_documents_armv7_installer() {
+        let tools = tools();
+        let upgrade = tools.iter().find(|t| t["name"] == TOOL_UPGRADE).unwrap();
+        assert!(upgrade["description"].as_str().unwrap().contains("ARMv7"));
     }
 
     #[test]

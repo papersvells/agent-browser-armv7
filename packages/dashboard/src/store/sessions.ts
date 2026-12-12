@@ -3,7 +3,7 @@
 import { atom } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
 import { useAtomCallback } from "jotai/utils";
-import type { SessionInfo } from "@/types";
+import type { SessionInfo, TabInfo } from "@/types";
 import { type ExecResult, execCommand, killSession, sessionArgs } from "@/lib/exec";
 import { getDashboardApiPath, getSessionTabsPath } from "@/lib/dashboard-routes";
 import { tabCacheAtom, engineCacheAtom } from "@/store/tabs";
@@ -222,8 +222,9 @@ export function useSessionsSync(pollInterval = 5000) {
             failCountRef.current = 0;
             const data: SessionInfo[] = await resp.json();
             data.sort((a, b) => a.session.localeCompare(b.session));
+            const previous = get(polledSessionsAtom);
             const names = new Set(data.map((x) => x.session));
-            for (const prev of get(polledSessionsAtom)) {
+            for (const prev of previous) {
               if (!names.has(prev.session)) disposeChat(prev.session);
             }
             set(polledSessionsAtom, data);
@@ -231,17 +232,21 @@ export function useSessionsSync(pollInterval = 5000) {
             // Reconcile pending/closing
             reconcile();
 
-            // Seed engine cache from session list
-            const engineCache = get(engineCacheAtom);
-            const nextEngine = { ...engineCache };
-            let engineChanged = false;
+            // Ports can be reused by a different session.
+            const owners = new Map(previous.map((s) => [s.port, s.session]));
+            const oldTabs = get(tabCacheAtom);
+            const oldEngines = get(engineCacheAtom);
+            const engines: Record<number, string> = {};
+            const tabs: Record<number, TabInfo[]> = {};
             for (const s of data) {
-              if (s.engine && !nextEngine[s.port]) {
-                nextEngine[s.port] = s.engine;
-                engineChanged = true;
+              if (owners.get(s.port) === s.session) {
+                if (oldTabs[s.port]) tabs[s.port] = oldTabs[s.port];
+                if (oldEngines[s.port]) engines[s.port] = oldEngines[s.port];
               }
+              if (s.engine) engines[s.port] = s.engine;
             }
-            if (engineChanged) set(engineCacheAtom, nextEngine);
+            set(engineCacheAtom, engines);
+            set(tabCacheAtom, tabs);
 
             // Auto-select first session if current port is not in list
             const activePort = get(activePortAtom);
@@ -258,6 +263,9 @@ export function useSessionsSync(pollInterval = 5000) {
                 );
                 if (tabsResp?.ok) {
                   const tabs = await tabsResp.json();
+                  if (!get(polledSessionsAtom).some((item) =>
+                    item.port === s.port && item.session === s.session
+                  )) continue;
                   set(tabCacheAtom, (prev) => ({ ...prev, [s.port]: tabs }));
                 }
               } catch {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly repository="${AGENT_BROWSER_REPOSITORY:-papersvells/agent-browser-armv7}"
+readonly repository="papersvells/agent-browser-armv7"
 readonly asset="agent-browser-linux-armv7"
 readonly install_dir="${INSTALL_DIR:-${HOME:?HOME must be set}/.local/bin}"
 
@@ -11,7 +11,7 @@ if [[ "$(uname -s)" != "Linux" ]]; then
 fi
 
 machine="$(uname -m)"
-if [[ "$machine" != "armv7l" && "$machine" != "armv7" ]]; then
+if [[ "$machine" != "armv7l" && "$machine" != "armv7" && "$machine" != "armv8l" && "$machine" != "aarch64" ]]; then
   echo "agent-browser ARMv7 installer requires ARMv7, detected $machine." >&2
   exit 1
 fi
@@ -27,7 +27,8 @@ elif [[ ! -e /lib/ld-linux-armhf.so.3 && ! -e /lib/arm-linux-gnueabihf/ld-linux-
   exit 1
 fi
 
-glibc_version="$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')"
+glibc_version="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
+glibc_version="${glibc_version#glibc }"
 if [[ ! "$glibc_version" =~ ^[0-9]+\.[0-9]+$ ]]; then
   echo "Could not detect the system glibc version." >&2
   exit 1
@@ -42,25 +43,36 @@ fi
 download_url="https://github.com/${repository}/releases/latest/download/${asset}"
 mkdir -p "$install_dir"
 temporary_file="$(mktemp "${install_dir}/.agent-browser.XXXXXX")"
-trap 'rm -f "$temporary_file"' EXIT
+trap 'rm -f "$temporary_file" "$temporary_file.sha256"' EXIT
 
-if command -v curl >/dev/null 2>&1; then
-  curl --fail --location --silent --show-error "$download_url" --output "$temporary_file"
-elif command -v wget >/dev/null 2>&1; then
-  wget -q -O "$temporary_file" "$download_url"
-else
-  echo "Install curl or wget to download agent-browser." >&2
-  exit 1
-fi
+download() {
+  if command -v curl >/dev/null 2>&1; then
+    curl --fail --location --silent --show-error "$1" --output "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -O "$2" "$1"
+  else
+    echo "Install curl or wget to download agent-browser." >&2
+    exit 1
+  fi
+}
 
+download "$download_url" "$temporary_file"
 if [[ ! -s "$temporary_file" ]]; then
   echo "The ARMv7 binary download was empty." >&2
   exit 1
 fi
 
+download "$download_url.sha256" "$temporary_file.sha256"
+read -r expected _ < "$temporary_file.sha256"
+actual="$(sha256sum < "$temporary_file")"
+if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || "$expected" != "${actual%% *}" ]]; then
+  echo "ARMv7 SHA-256 mismatch. Installation aborted." >&2
+  exit 1
+fi
+
 chmod 755 "$temporary_file"
-mv "$temporary_file" "${install_dir}/agent-browser"
-trap - EXIT
+"$temporary_file" --version
+mv -fT "$temporary_file" "${install_dir}/agent-browser"
 
 echo "Installed agent-browser to ${install_dir}/agent-browser"
 if [[ ":$PATH:" != *":${install_dir}:"* ]]; then

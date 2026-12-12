@@ -12,6 +12,8 @@ bin/.install-method
 packages/@agent-browser/cli-*/bin/
 
 # Rust build artifacts
+/artifacts/agent-browser-linux-armv7
+/artifacts/agent-browser-linux-armv7.sha256
 cli/target/
 cli/*.o
 

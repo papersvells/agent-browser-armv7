@@ -189,7 +189,29 @@ fn run_upgrade_command(method: &InstallMethod) -> bool {
         .unwrap_or(false)
 }
 
+/// ARMv7 releases are independent of npm. Reuse the verified installer in place.
 pub fn run_upgrade() {
+    if cfg!(all(
+        target_os = "linux",
+        target_arch = "arm",
+        target_abi = "eabihf"
+    )) {
+        let result = std::env::current_exe().and_then(|exe| {
+            Command::new("bash")
+                .arg("-c")
+                .arg(include_str!("../../scripts/install-armv7.sh"))
+                .env("INSTALL_DIR", exe.parent().expect("executable directory"))
+                .status()
+        });
+        match result {
+            Ok(status) => exit(status.code().unwrap_or(1)),
+            Err(error) => {
+                eprintln!("ARMv7 upgrade failed: {error}");
+                exit(1);
+            }
+        }
+    }
+
     let current = CURRENT_VERSION;
 
     let rt = tokio::runtime::Builder::new_current_thread()

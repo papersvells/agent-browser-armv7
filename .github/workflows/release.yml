@@ -12,7 +12,47 @@ permissions:
   contents: read
 
 jobs:
+  armv7:
+    if: github.repository == 'papersvells/agent-browser-armv7' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cli
+          key: armv7-glibc228
+      - name: Test installer and build dashboard
+        run: |
+          pnpm test:launcher
+          pnpm install --frozen-lockfile --filter dashboard
+          pnpm --filter dashboard build
+      - name: Cross-compile and verify against glibc 2.28
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev-armhf-cross qemu-user
+          bash scripts/build-armv7.sh
+      - name: Publish ARMv7 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")-armv7.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "$tag" \
+            --notes 'Raspberry Pi OS (32-bit armhf), glibc 2.28+. Run `bash install-armv7.sh` and use system Chromium.' \
+            artifacts/agent-browser-linux-armv7 artifacts/agent-browser-linux-armv7.sha256 scripts/install-armv7.sh
+
   check-release:
+    if: github.repository == 'vercel-labs/agent-browser'
     name: Check for new version
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -108,12 +148,6 @@ jobs:
             build_target: aarch64-unknown-linux-gnu.2.28
             binary: agent-browser-linux-arm64
             use_zigbuild: true
-          - name: Linux ARMv7
-            os: ubuntu-latest
-            rust_target: armv7-unknown-linux-gnueabihf
-            build_target: armv7-unknown-linux-gnueabihf.2.28
-            binary: agent-browser-linux-armv7
-            use_zigbuild: true
           - name: Linux musl x64
             os: ubuntu-latest
             rust_target: x86_64-unknown-linux-musl
@@ -184,12 +218,6 @@ jobs:
           pip3 install ziglang
           cargo install cargo-zigbuild --version 0.23.2 --locked
 
-      - name: Install QEMU for ARMv7 binary verification
-        if: matrix.binary == 'agent-browser-linux-armv7'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev-armhf-cross qemu-user
-
       - name: Configure Rust linkers
         if: runner.os == 'Linux'
         run: |
@@ -208,12 +236,8 @@ jobs:
           workspaces: cli
 
       - name: Build with zigbuild
-        if: matrix.use_zigbuild && matrix.binary != 'agent-browser-linux-armv7'
+        if: matrix.use_zigbuild
         run: cargo zigbuild --release --manifest-path cli/Cargo.toml --target ${{ matrix.build_target }}
-
-      - name: Build Linux ARMv7 with zigbuild
-        if: matrix.binary == 'agent-browser-linux-armv7'
-        run: cargo zigbuild --release --manifest-path cli/Cargo.toml --target ${{ matrix.build_target }} --config 'target.armv7-unknown-linux-gnueabihf.rustflags=["-C","target-cpu=generic","-C","target-feature=+v7,+vfp3,+d16,+thumb2"]'
 
       - name: Build with cargo
         if: '!matrix.use_zigbuild'
@@ -230,7 +254,7 @@ jobs:
           fi
 
       - name: Verify Linux GNU glibc floor
-        if: matrix.binary == 'agent-browser-linux-x64' || matrix.binary == 'agent-browser-linux-arm64' || matrix.binary == 'agent-browser-linux-armv7'
+        if: matrix.binary == 'agent-browser-linux-x64' || matrix.binary == 'agent-browser-linux-arm64'
         run: |
           set -euo pipefail
           if objdump -p artifacts/${{ matrix.binary }} | grep -E 'GLIBC_2\.([3-9][0-9]|29)'; then
@@ -238,10 +262,6 @@ jobs:
             exit 1
           fi
           objdump -p artifacts/${{ matrix.binary }} | sed -n '/Version References:/,$p'
-
-      - name: Run ARMv7 binary under QEMU
-        if: matrix.binary == 'agent-browser-linux-armv7'
-        run: qemu-arm -cpu cortex-a7 -L /usr/arm-linux-gnueabihf artifacts/${{ matrix.binary }} --version
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -392,8 +412,8 @@ jobs:
       - name: Verify binaries exist
         run: |
           BINARY_COUNT=$(ls bin/agent-browser-* 2>/dev/null | wc -l)
-          if [ "$BINARY_COUNT" -lt 8 ]; then
-            echo "Error: Expected 8 binaries, found $BINARY_COUNT"
+          if [ "$BINARY_COUNT" -lt 7 ]; then
+            echo "Error: Expected 7 binaries, found $BINARY_COUNT"
             ls -la bin/
             exit 1
           fi

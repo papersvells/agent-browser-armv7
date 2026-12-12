@@ -36,7 +36,8 @@ test('ARMv7 installer downloads the latest binary to INSTALL_DIR without compili
   const fixture = join(directory, 'binary');
   const urlLog = join(directory, 'download-url');
   const installDir = join(directory, 'install');
-  await writeFile(fixture, 'prebuilt ARM binary');
+  const contents = '#!/bin/sh\n[ "$1" = "--version" ]\n';
+  await writeFile(fixture, contents);
   await fakeCommand(commands, 'uname', 'case "$1" in -s) echo Linux ;; -m) echo armv7l ;; *) exit 1 ;; esac');
   await fakeCommand(commands, 'dpkg', 'echo armhf');
   await fakeCommand(commands, 'getconf', 'echo "glibc 2.31"');
@@ -47,8 +48,10 @@ while [ "$#" -gt 0 ]; do
   else shift
   fi
 done
-cp "$FIXTURE" "$output"
-printf "%s" "$url" > "$URL_LOG"
+case "$url" in
+  *.sha256) sha256sum "$FIXTURE" > "$output" ;;
+  *) cp "$FIXTURE" "$output"; printf "%s" "$url" > "$URL_LOG" ;;
+esac
 `);
 
   const result = spawnSync('bash', [installer], {
@@ -58,7 +61,6 @@ printf "%s" "$url" > "$URL_LOG"
       PATH: `${commands}:${process.env.PATH}`,
       HOME: directory,
       INSTALL_DIR: installDir,
-      AGENT_BROWSER_REPOSITORY: 'papersvells/agent-browser-armv7',
       FIXTURE: fixture,
       URL_LOG: urlLog,
     },
@@ -66,12 +68,32 @@ printf "%s" "$url" > "$URL_LOG"
 
   assert.equal(result.status, 0, result.stderr);
   const installed = join(installDir, 'agent-browser');
-  assert.equal(await readFile(installed, 'utf8'), 'prebuilt ARM binary');
+  assert.equal(await readFile(installed, 'utf8'), contents);
   assert.equal((await stat(installed)).mode & 0o777, 0o755);
   assert.equal(
     await readFile(urlLog, 'utf8'),
     'https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7',
   );
+});
+
+test('a checksum mismatch preserves the installed binary on armhf with a 64-bit kernel', async (t) => {
+  const { directory, commands } = await setup(t);
+  const installed = join(directory, 'agent-browser');
+  await writeFile(installed, 'previous version');
+  await fakeCommand(commands, 'uname', 'if [ "$1" = -s ]; then echo Linux; else echo aarch64; fi');
+  await fakeCommand(commands, 'dpkg', 'echo armhf');
+  await fakeCommand(commands, 'getconf', 'echo "glibc 2.28"');
+  await fakeCommand(commands, 'curl', `
+while [ "$1" != "--output" ]; do shift; done
+printf '%064d\\n' 0 > "$2"
+`);
+  const result = spawnSync('bash', [installer], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${commands}:${process.env.PATH}`, INSTALL_DIR: directory },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /SHA-256 mismatch/);
+  assert.equal(await readFile(installed, 'utf8'), 'previous version');
 });
 
 test('ARMv7 installer rejects a non-ARMv7 host before downloading', async (t) => {

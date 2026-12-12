@@ -6,7 +6,18 @@ These commands reject unknown flags and use the same `--` boundary. Navigation: 
 
 ## Linux dependencies
 
-On Linux, `agent-browser install --with-deps` installs system dependencies with the detected package manager. It runs that package manager directly as root and uses `sudo` for non-root users. If you are not root and `sudo` is unavailable, it reports that root privileges or `sudo` are required.
+On Raspberry Pi OS (32-bit ARMv7, `armhf`, glibc 2.28+), install Chromium through the distribution and run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
+export PATH="$HOME/.local/bin:$PATH"
+export AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
+agent-browser --version
+```
+
+Use `agent-browser upgrade` to reinstall the latest SHA-256 verified ARMv7 release. Skip npm and `agent-browser install` on ARMv7.
+
+On other supported Linux systems, `agent-browser install --with-deps` installs system dependencies with the detected package manager. It runs that package manager directly as root and uses `sudo` for non-root users. If you are not root and `sudo` is unavailable, it reports that root privileges or `sudo` are required.
 
 ## Navigation
 

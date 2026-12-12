@@ -63,12 +63,14 @@ pnpm link --global
 agent-browser install
 ```
 
-### Raspberry Pi OS (32-bit)
+## Raspberry Pi OS (32-bit)
 
 Install the prebuilt ARMv7 binary without compiling it on the Raspberry Pi:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh | bash
+curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
+export PATH="$HOME/.local/bin:$PATH"
+agent-browser --version
 ```
 
 The installer downloads the prebuilt ARMv7 binary from the latest GitHub release and places it in `~/.local/bin`. It requires Linux ARMv7 with the hard-float ABI (`armhf`) and glibc 2.28 or newer. Add `~/.local/bin` to `PATH` if it is not already there. Set `INSTALL_DIR` to install the binary elsewhere.
@@ -77,9 +79,9 @@ Chrome for Testing doesn't publish an ARMv7 browser. Install Chromium from your 
 
 ```bash
 export AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
-./agent-browser open https://example.com
-./agent-browser snapshot -i
-./agent-browser close
+agent-browser open https://example.com
+agent-browser snapshot -i
+agent-browser close
 ```
 
 If Chromium is unavailable on the device, [connect to a browser running elsewhere with CDP](/cdp-mode).
@@ -103,6 +105,8 @@ This exits nonzero if the package manager cannot install every required browser 
 When run as root, this command calls the detected package manager directly. For non-root users, it uses `sudo`. If you are not root and `sudo` is unavailable, it reports that root privileges or `sudo` are required.
 
 ## Updating
+
+On ARMv7, `agent-browser upgrade` reinstalls the latest fork release in the current executable's directory. It verifies the SHA-256 checksum and runs `--version` before replacing the old executable. Use your distribution's package manager to update Chromium.
 
 Upgrade to the latest version:
 

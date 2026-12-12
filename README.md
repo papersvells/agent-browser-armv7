@@ -14,6 +14,20 @@ agent-browser is a native Rust CLI that gives an AI agent a browser it can drive
 
 ## Install
 
+### Raspberry Pi OS (32-bit, ARMv7)
+
+Use the [ARMv7 installer](scripts/install-armv7.sh) with `armhf` and glibc 2.28 or newer. It downloads the [prebuilt executable](https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7), checks its SHA-256 checksum, and tests it before installation. No local compilation is needed.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
+export PATH="$HOME/.local/bin:$PATH"
+agent-browser --version
+```
+
+Install Chromium through your distribution and set `AGENT_BROWSER_EXECUTABLE_PATH` to its path, usually `/usr/bin/chromium`. Run `agent-browser upgrade` to refresh the ARMv7 binary.
+
+### Other platforms
+
 ```bash
 npm install -g agent-browser
 agent-browser install           # download Chrome for Testing (first time only)

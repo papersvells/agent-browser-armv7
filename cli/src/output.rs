@@ -5030,6 +5030,8 @@ Usage: agent-browser upgrade
 Detects the current installation method (npm, Homebrew, or Cargo) and runs
 the appropriate update command. Displays the version change on success, or
 informs you if you are already on the latest version.
+On Linux ARMv7, reinstalls the latest fork release in the executable's
+directory after checking its SHA-256 checksum.
 
 Examples:
   agent-browser upgrade
