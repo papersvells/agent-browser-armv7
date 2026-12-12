@@ -1,101 +1,117 @@
-# agent-browser
+# agent-browser for Raspberry Pi (ARMv7)
 
-Browser automation for AI agents: open pages, read them as an accessibility tree, and act on elements from the shell.
+Control headless Chromium from the shell or [PicoClaw](https://github.com/sipeed/picoclaw) on **32-bit Raspberry Pi OS**. This fork of [Vercel Labs' agent-browser](https://github.com/vercel-labs/agent-browser) publishes a prebuilt ARMv7 executable with a low-memory profile and a built-in MCP server. You don't need Node.js, Rust, or a local build on the Pi.
 
-<p>
-  <a href="https://vercel.com/labs#labs-products"><img alt="Vercel Labs Product" src="https://img.shields.io/badge/LABS-PRODUCT-0a0a0a.svg?style=for-the-badge&amp;logo=Vercel&amp;labelColor=000000" height="28"></a>
-  <a href="https://www.npmjs.com/package/agent-browser"><img alt="npm version: agent-browser" src="https://img.shields.io/npm/v/agent-browser.svg?style=for-the-badge&amp;labelColor=000000" height="28"></a>
-  <a href="https://github.com/vercel-labs/agent-browser/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/vercel-labs/agent-browser.svg?style=for-the-badge&amp;labelColor=000000" height="28"></a>
-  <a href="https://www.npmjs.com/package/agent-browser"><img alt="npm downloads per month: agent-browser" src="https://img.shields.io/npm/dm/agent-browser.svg?style=for-the-badge&amp;labelColor=000000&amp;label=npm%20downloads" height="28"></a>
-  <a href="https://skills.sh/vercel-labs/agent-browser"><img alt="skills.sh" src="https://skills.sh/b/vercel-labs/agent-browser?style=for-the-badge" height="28"></a>
-</p>
+[Latest ARMv7 release](https://github.com/papersvells/agent-browser-armv7/releases/latest) · [Install](#install) · [Connect PicoClaw](#connect-picoclaw) · [Troubleshooting](#troubleshooting) · [Commands](#commands)
 
-agent-browser is a native Rust CLI that gives an AI agent a browser it can drive one command at a time. `snapshot` returns the page as compact text with a ref such as `@e1` for each element. The agent acts on a ref, reads the page again to check the result, and repeats. The browser stays open between commands, so each step is one short shell call.
+**Test coverage:** The published executable has run under Cortex-A7 emulation with a 1 GiB memory limit and a browser on the host. Running PicoClaw and Chromium together on a physical Raspberry Pi 2B still needs verification.
 
 ## Install
 
-### Raspberry Pi OS (32-bit, ARMv7)
-
-Use the [ARMv7 installer](scripts/install-armv7.sh) with `armhf` and glibc 2.28 or newer. It downloads the [prebuilt executable](https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7), checks its SHA-256 checksum, and tests it before installation. No local compilation is needed.
+Check the operating system first. You need an ARMv7-compatible CPU, `armhf` userspace, and glibc 2.28 or newer.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
+dpkg --print-architecture   # expect armhf
+getconf GNU_LIBC_VERSION    # expect glibc 2.28 or later
+```
+
+If you see `arm64`, use the [upstream installation instructions](https://agent-browser.dev/installation). On ARMv7, install Chromium from your distribution. Skip `agent-browser install` because Chrome for Testing has no ARMv7 build.
+
+```bash
+sudo apt update
+sudo apt install -y chromium curl
+```
+
+Run the following as the account that runs PicoClaw. For the [workspace skill](#workspace-skill), add `--picoclaw` to the `bash` command. The CLI and MCP server work without the skill.
+
+```bash
+curl -fsSL https://github.com/papersvells/agent-browser-armv7/releases/latest/download/install-armv7.sh -o install-armv7.sh &&
+  bash install-armv7.sh
 export PATH="$HOME/.local/bin:$PATH"
 agent-browser --version
 ```
 
-Install Chromium through your distribution and set `AGENT_BROWSER_EXECUTABLE_PATH` to its path, usually `/usr/bin/chromium`. Run `agent-browser upgrade` to refresh the ARMv7 binary.
-
-For PicoClaw, run `bash install-armv7.sh --picoclaw` as the user running the agent. This installs the CLI and a skill under `~/.picoclaw/workspace/skills/agent-browser-armv7`. Set `PICOCLAW_WORKSPACE` for a custom workspace. From the workspace root, test `./skills/agent-browser-armv7/browser --version`. The launcher enables `--low-memory` on every call, with defaults of one session and 90 seconds of idle time.
-
-### Other platforms
-
-```bash
-npm install -g agent-browser
-agent-browser install           # download Chrome for Testing (first time only)
-```
-
-- **Homebrew:** `brew install agent-browser`, then `agent-browser install`.
-- **Linux:** `agent-browser install --with-deps` also installs the browser's system libraries.
-- **No install:** `npx agent-browser open example.com`.
-
-Project installs, building from source, `upgrade`, and `doctor` are covered in [Installation](https://agent-browser.dev/installation).
+The [installer](scripts/install-armv7.sh) verifies the [binary](https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7) against the published [SHA-256 checksum](https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7.sha256) and runs `--version` before replacing `~/.local/bin/agent-browser`. Add the `export` line to `~/.profile` if new shells can't find the command.
 
 ## Quick start
 
+Test Chromium without an internet connection. This page contains one button that changes its label when clicked.
+
 ```bash
-agent-browser open example.com
-agent-browser snapshot -i       # interactive elements, each with a ref
-agent-browser click @e1         # act on a ref from that snapshot
-agent-browser get url           # check the result
+agent-browser open 'data:text/html,%3Cbutton%20onclick%3D%22this.textContent%3D%27Done%27%22%3EStart%3C/button%3E'
+agent-browser snapshot -i
+agent-browser click @e1
+agent-browser snapshot -i
 agent-browser close
 ```
 
-The snapshot for `example.com`:
+The first snapshot should show `button "Start" [ref=e1]` and the second should show `button "Done"`. Use the ref from your snapshot if it differs. Take a new snapshot after navigation or a page change. Omit `-i` to include page text.
 
+## Connect PicoClaw
+
+Choose one integration. Use the built-in Model Context Protocol (MCP) server for structured tools, or the workspace skill if your agent runs shell commands.
+
+### MCP server
+
+Merge this example into PicoClaw's `~/.picoclaw/config.json`. Keep your existing tools and servers. Replace `/home/pi/.local/bin/agent-browser` with the output of `command -v agent-browser` for the service account.
+
+```json
+{
+  "tools": {
+    "mcp": {
+      "enabled": true,
+      "servers": {
+        "agent-browser": {
+          "enabled": true,
+          "type": "stdio",
+          "command": "/home/pi/.local/bin/agent-browser",
+          "args": ["--low-memory", "mcp"]
+        }
+      }
+    }
+  }
+}
 ```
-- link "Learn more" [ref=e1]
-```
 
-- Refs describe the page at the time of the snapshot. After navigation or a DOM change, take a new snapshot before using refs again.
-- CSS selectors, text, XPath, and semantic locators also work, for example `agent-browser find role button click --name "Submit"`. See [Selectors](https://agent-browser.dev/selectors).
-- A click fails, instead of reporting success, when the target is hidden, disabled, outside the viewport, or covered by another element such as a consent banner. Dismiss the covering element, take a new snapshot, and retry.
+Restart PicoClaw and ask it to open `https://example.com`, read the heading, and close the browser. Expect **Example Domain**. PicoClaw starts the server over standard input and output. It exposes tools such as `agent_browser_open` and `agent_browser_snapshot`, which have different names from Playwright MCP tools. See [PicoClaw's tool configuration](https://github.com/sipeed/picoclaw/blob/main/docs/reference/tools_configuration.md).
 
-The full walkthrough is in the [quick start](https://agent-browser.dev/quick-start).
+### Workspace skill
 
-## How it works
-
-The CLI sends each command to a background daemon that starts on the first command and controls the browser over the Chrome DevTools Protocol. Each `--session` gets its own daemon and browser. By default, the daemon closes a headless browser and exits after one hour without commands, saving state first when [session persistence](https://agent-browser.dev/sessions) is configured.
-
-Chrome for Testing is the default browser. You can also attach to a running Chrome with `--cdp` or `--auto-connect` ([CDP mode](https://agent-browser.dev/cdp-mode)), select the [Lightpanda](https://agent-browser.dev/engines/lightpanda) or [Obscura](https://agent-browser.dev/engines/obscura) engine with `--engine`, drive Mobile Safari in the [iOS Simulator](https://agent-browser.dev/ios), or use a cloud browser provider such as [Browserbase](https://agent-browser.dev/providers/browserbase), [Browserless](https://agent-browser.dev/providers/browserless), [Browser Use](https://agent-browser.dev/providers/browser-use), [Kernel](https://agent-browser.dev/providers/kernel), or [AgentCore](https://agent-browser.dev/providers/agentcore).
-
-See the [Firefox engine guide](https://agent-browser.dev/engines/firefox).
-
-## For AI agents
-
-The CLI ships skills that match its version:
+If you chose the skill, run the downloaded installer with `--picoclaw` once. Set `PICOCLAW_WORKSPACE` before installation if you use a custom workspace.
 
 ```bash
-agent-browser skills get core                 # the core loop, refs, waiting, and common workflows
-agent-browser skills get core --ref commands  # one reference, such as the full command list
-agent-browser skills get core --full          # adds the full command reference and templates
-agent-browser skills list                     # specialized skills: electron, slack, dogfood, and more
+bash install-armv7.sh --picoclaw
+cd "${PICOCLAW_WORKSPACE:-$HOME/.picoclaw/workspace}"
+./skills/agent-browser-armv7/browser --version
 ```
 
-Install the discovery skill into an agent harness from [skills.sh](https://skills.sh/vercel-labs/agent-browser):
+Restart PicoClaw to load `skills/agent-browser-armv7/SKILL.md`. Its `exec` tool needs permission to run the launcher from the workspace. The launcher passes `--low-memory` on every call.
+
+## Run on 1 GiB of RAM
+
+On 32-bit ARM Linux with at most 1 GiB of RAM, the CLI enables `--low-memory` automatically. To keep the profile consistent on other machines, set `AGENT_BROWSER_LOW_MEMORY=1` in the agent's environment. Set it to `0` to opt out of automatic detection. Switching profiles restarts the daemon.
+
+The profile defaults to one session per socket directory and closes it after 90 seconds of inactivity. It rejects `tab new`, `window new`, and `click --new-tab`. Local Chromium gets a request to use one renderer, but websites can still open windows or consume more memory. Prefer text snapshots and close the browser after each task. For heavy pages, [connect to a remote browser](https://agent-browser.dev/cdp-mode).
+
+## Update
+
+Finish active tasks first. Close the session so the next command starts the updated daemon, even when two ARMv7 releases share the same upstream version.
 
 ```bash
-npx skills add vercel-labs/agent-browser
+agent-browser close
+agent-browser upgrade
 ```
 
-The installed skill is a thin stub that tells the agent to load `agent-browser skills get core`, so its instructions always match the installed CLI. Or add this to your `AGENTS.md`:
+`upgrade` replaces the binary only. To refresh the skill, download the latest installer again and run it with `--picoclaw`. Restart PicoClaw after updating.
 
-```markdown
-Use `agent-browser` for browser automation. Before the first use, run
-`agent-browser skills get core` and follow it.
-```
+## Troubleshooting
 
-For MCP clients, `agent-browser mcp` starts an MCP server over stdio. See [MCP server](https://agent-browser.dev/commands#mcp-server).
+| Symptom | What to check |
+|---|---|
+| Chromium isn't found | Run `command -v chromium \|\| command -v chromium-browser`. Set `AGENT_BROWSER_EXECUTABLE_PATH` to the result in the shell or service environment. |
+| PicoClaw can't start MCP | Run the absolute path from `command` with `--version` as the PicoClaw user. Check both `enabled` fields. |
+| Session limit reached | Reuse the active session or run `agent-browser --session NAME close` with the session name from the error. |
+| `Skills directory not found` | The standalone binary doesn't include the upstream skill library. Use the [PicoClaw skill](#workspace-skill) or read the [core instructions](skill-data/core/SKILL.md). |
 
 ## Commands
 
@@ -115,15 +131,15 @@ Run `agent-browser --help` for the full list, or `agent-browser <command> --help
 | Observe | `stream`, `dashboard` | [Streaming](https://agent-browser.dev/streaming), [Dashboard](https://agent-browser.dev/dashboard) |
 | Setup | `install`, `upgrade`, `doctor`, `connect`, `close` | [Installation](https://agent-browser.dev/installation) |
 
-Flags, environment variables, and `agent-browser.json` are documented in [Configuration](https://agent-browser.dev/configuration).
+See [this fork's configuration guide](docs/content/docs/configuration.mdx) for flags, environment variables, and `agent-browser.json`.
 
 ## Platforms
 
-Native binaries ship for macOS (ARM64, x64), Linux (ARM64, x64, glibc and musl), and Windows (x64). This fork also publishes a Linux ARMv7 binary. Install it on Raspberry Pi OS (32-bit) with the [ARMv7 installer](scripts/install-armv7.sh). On supported platforms, the npm package picks the matching binary.
+This fork publishes Linux ARMv7 builds through GitHub Releases. For macOS, Windows, Linux x64, or Linux ARM64, see the [upstream packages and installation guide](https://agent-browser.dev/installation).
 
 ## Development
 
-Building from source requires Node.js 24 or later, pnpm 11 or later, and Rust:
+The [release workflow](.github/workflows/release.yml) runs [the ARMv7 cross-build script](scripts/build-armv7.sh) and checks compatibility with glibc 2.28. To build for a development machine with Chrome for Testing support, use Node.js 24 or later, pnpm 11 or later, and Rust:
 
 ```bash
 pnpm install
@@ -149,8 +165,8 @@ cargo test e2e -- --ignored --test-threads=1   # launches real headless Chrome
 - [Commands](https://agent-browser.dev/commands) and [Configuration](https://agent-browser.dev/configuration)
 - [Security](https://agent-browser.dev/security): the auth vault, domain allowlists, action policies, and content boundaries
 - [Next.js and Vercel](https://agent-browser.dev/next) and [eve](https://agent-browser.dev/eve): running agent-browser in Vercel Sandbox and eve agents
-- [Changelog](CHANGELOG.md)
+- [ARMv7 releases](https://github.com/papersvells/agent-browser-armv7/releases) and [upstream changelog](CHANGELOG.md)
 
 ## License
 
-Apache-2.0
+[Apache-2.0](LICENSE)

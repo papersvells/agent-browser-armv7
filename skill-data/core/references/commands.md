@@ -9,13 +9,15 @@ These commands reject unknown flags and use the same `--` boundary. Navigation: 
 On Raspberry Pi OS (32-bit ARMv7, `armhf`, glibc 2.28+), install Chromium through the distribution and run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
+curl -fsSL https://github.com/papersvells/agent-browser-armv7/releases/latest/download/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
 export PATH="$HOME/.local/bin:$PATH"
 export AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium
 agent-browser --version
 ```
 
-Use `agent-browser upgrade` to reinstall the latest SHA-256 verified ARMv7 release. Skip npm and `agent-browser install` on ARMv7.
+Close the session before running `agent-browser upgrade` to install the latest SHA-256 verified ARMv7 binary. Skip npm and `agent-browser install` on ARMv7.
+
+For PicoClaw over MCP, configure the [stdio server](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw) with the absolute path to the executable and arguments `["--low-memory", "mcp"]`. The workspace skill is optional.
 
 For PicoClaw, run `bash install-armv7.sh --picoclaw` and use `./skills/agent-browser-armv7/browser` from the workspace. The launcher passes `--low-memory` on every call. The CLI automatically selects this profile on 32-bit ARM Linux with at most 1 GiB of RAM. Use `AGENT_BROWSER_LOW_MEMORY=1` to enable it elsewhere or `--low-memory false` to disable it. Switching restarts the daemon. The default limits are `--max-sessions 1` and `--idle-timeout 90s`. Use `open` in the current tab instead of `tab new`, `window new`, or `click --new-tab`. Finish with `close`.
 

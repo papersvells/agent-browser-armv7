@@ -68,7 +68,7 @@ agent-browser install
 Install the prebuilt ARMv7 binary without compiling it on the Raspberry Pi:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/papersvells/agent-browser-armv7/main/scripts/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
+curl -fsSL https://github.com/papersvells/agent-browser-armv7/releases/latest/download/install-armv7.sh -o install-armv7.sh && bash install-armv7.sh
 export PATH="$HOME/.local/bin:$PATH"
 agent-browser --version
 ```
@@ -88,7 +88,9 @@ If Chromium is unavailable on the device, [connect to a browser running elsewher
 
 ### PicoClaw on Raspberry Pi 2
 
-Run the downloaded installer as the account that runs PicoClaw. Set `PICOCLAW_WORKSPACE` first if you use a custom workspace.
+For MCP, use the standard ARMv7 installation above. Follow the [PicoClaw configuration example](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw) to launch `agent-browser --low-memory mcp` over stdio.
+
+For a workspace skill instead, run the downloaded installer with `--picoclaw` as the account that runs PicoClaw. Set `PICOCLAW_WORKSPACE` first if you use a custom workspace.
 
 ```bash
 bash install-armv7.sh --picoclaw
