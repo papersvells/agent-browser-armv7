@@ -11,7 +11,7 @@ use crate::native::state::get_state_dir;
 pub(super) fn check(checks: &mut Vec<Check>) {
     let category = "Environment";
 
-    let version = env!("CARGO_PKG_VERSION");
+    let version = crate::BUILD_VERSION;
     let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
     checks.push(Check::new(
         "env.version",

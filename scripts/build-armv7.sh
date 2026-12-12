@@ -26,6 +26,6 @@ cargo rustc --locked --profile ci --manifest-path cli/Cargo.toml \
 asset=agent-browser-linux-armv7
 mkdir -p artifacts
 cp cli/target/armv7-unknown-linux-gnueabihf/ci/agent-browser "artifacts/$asset"
+timeout 120 bash scripts/smoke-armv7.sh "artifacts/$asset" "$arm"
 cd artifacts
-qemu-arm -cpu cortex-a7 -L "$arm" "./$asset" --version
 sha256sum "$asset" > "$asset.sha256"

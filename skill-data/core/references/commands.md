@@ -16,9 +16,11 @@ agent-browser --version
 
 For local browsing, install Chromium through the distribution. For remote browsing, use the operator's `AGENT_BROWSER_CDP` setting. For public text in PicoClaw, try `web_fetch` first if available. Use the browser for dynamic content and interactions.
 
-Close the session before running `agent-browser upgrade` to install the latest SHA-256 verified ARMv7 binary. Skip npm and `agent-browser install` on ARMv7.
+Run `bash install-armv7.sh --check` for memory, versions, and MCP discovery. With no active sessions, `bash install-armv7.sh --benchmark` tests local Chromium offline and reports system-wide available RAM. If low-memory mode reports less than 192 MiB available on Linux, free RAM or use the operator's remote browser. Do not retry local launches in a loop.
 
-For PicoClaw over MCP, configure the [stdio server](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw) with the absolute path to the executable and arguments `["--low-memory", "mcp"]`. The workspace skill is optional.
+Close the session before running `agent-browser upgrade`. The installer skips identical binaries and backs up one previous executable. Use `bash install-armv7.sh --rollback` with the original `INSTALL_DIR` to restore it offline. Restart PicoClaw after updating or rolling back. Skip npm and `agent-browser install` on ARMv7.
+
+For PicoClaw over MCP, run `bash install-armv7.sh --mcp` once and verify with `picoclaw mcp test agent-browser`. For manual setup, configure the [stdio server](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw) with the absolute path to the executable and arguments `["--low-memory", "mcp"]`. The workspace skill is optional.
 
 For PicoClaw, run `bash install-armv7.sh --picoclaw` and use `./skills/agent-browser-armv7/browser` from the workspace. The launcher passes `--low-memory` on every call. The CLI automatically selects this profile on 32-bit ARM Linux with at most 1 GiB of RAM. Use `AGENT_BROWSER_LOW_MEMORY=1` to enable it elsewhere or `--low-memory false` to disable it. Switching restarts the daemon. The default limits are `--max-sessions 1` and `--idle-timeout 90s`. Use `open` in the current tab instead of `tab new`, `window new`, or `click --new-tab`. Finish with `close`.
 

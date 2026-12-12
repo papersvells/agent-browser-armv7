@@ -534,7 +534,7 @@ pub fn run_mcp_call(args: &[String], flags: &crate::flags::Flags) -> i32 {
                 &config,
             ) {
                 Ok(mut result) => {
-                    result["_meta"] = json!({ "agentBrowserVersion": env!("CARGO_PKG_VERSION") });
+                    result["_meta"] = json!({ "agentBrowserVersion": crate::BUILD_VERSION });
                     Ok(result)
                 }
                 Err(err) => Err((err.code, err.message)),
@@ -550,7 +550,7 @@ pub fn run_mcp_call(args: &[String], flags: &crate::flags::Flags) -> i32 {
         Err((code, message)) => (
             json!({
                 "error": { "code": code, "message": message },
-                "_meta": { "agentBrowserVersion": env!("CARGO_PKG_VERSION") },
+                "_meta": { "agentBrowserVersion": crate::BUILD_VERSION },
             }),
             2,
         ),
@@ -780,7 +780,7 @@ fn initialize_result(params: Option<&Value>, config: &McpConfig) -> Value {
         "serverInfo": {
             "name": "agent-browser",
             "title": "agent-browser",
-            "version": env!("CARGO_PKG_VERSION")
+            "version": crate::BUILD_VERSION
         },
         "instructions": format!(
             "Use the typed agent_browser_* tools to control a browser. Active MCP tools profile(s): {}. Prefer agent_browser_snapshot after navigation to obtain stable element refs before clicking or typing. When a navigation result lists saved flows that match the task, call agent_browser_flow_run instead of driving the page. Use agent_browser_tools_profiles to see available startup profiles. {} If a tool fails with type session_limit, close a session you no longer need with agent_browser_close (session argument) or reuse a running one, then retry.",

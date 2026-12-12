@@ -88,7 +88,11 @@ To run Chromium on another computer, skip the local browser installation and `AG
 
 ### PicoClaw on Raspberry Pi 2
 
-For MCP, use the standard ARMv7 installation above. Follow the [PicoClaw configuration example](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw) to launch `agent-browser --low-memory mcp` over stdio.
+For MCP, run `bash install-armv7.sh --mcp` once as the PicoClaw user. This uses `picoclaw mcp add` to register the absolute executable path and `--low-memory mcp` arguments without forcing an overwrite. Run `picoclaw mcp test agent-browser` and restart PicoClaw. If your version lacks the MCP CLI, use the [manual configuration example](https://github.com/papersvells/agent-browser-armv7#connect-picoclaw).
+
+Run `bash install-armv7.sh --check` for offline diagnostics. It reports memory and versions and checks MCP tool discovery. When `AGENT_BROWSER_CDP` is set, it skips the local browser check without testing the remote connection.
+
+For local Chromium, close active sessions and run `bash install-armv7.sh --benchmark`. It opens an offline page, clicks a button by ref, checks the updated label, and closes its test session. It reports elapsed time and system-wide available memory, not peak browser usage. It uses an empty CLI config and keeps the normal session directory.
 
 For a workspace skill instead, run the downloaded installer with `--picoclaw` as the account that runs PicoClaw. Set `PICOCLAW_WORKSPACE` first if you use a custom workspace. The skill directs PicoClaw to try `web_fetch` for public text before starting Chromium. Remote connections use the runtime environment. The installer doesn't store the endpoint in the workspace.
 
@@ -124,7 +128,7 @@ When run as root, this command calls the detected package manager directly. For 
 
 ## Updating
 
-On ARMv7, `agent-browser upgrade` reinstalls the latest fork release in the current executable's directory. It verifies the SHA-256 checksum and runs `--version` before replacing the old executable. Use your distribution's package manager to update Chromium.
+On ARMv7, `agent-browser upgrade` checks the latest SHA-256 checksum and skips an identical binary. Before replacing the executable, the installer verifies the download, runs `--version`, and backs up the previous executable. The ARMv7 release suffix identifies the CLI and daemon build. To restore the previous executable offline, close active sessions and run `bash install-armv7.sh --rollback` with the original `INSTALL_DIR`. This consumes the backup. Restart PicoClaw after either operation. Use your distribution's package manager to update Chromium.
 
 Upgrade to the latest version:
 

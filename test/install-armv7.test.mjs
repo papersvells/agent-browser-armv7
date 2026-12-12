@@ -54,18 +54,20 @@ case "$url" in
 esac
 `);
 
-  const result = spawnSync('bash', [installer], {
+  const install = (...args) => spawnSync('bash', [installer, ...args], {
     encoding: 'utf8',
     env: {
       ...process.env,
       PATH: `${commands}:${process.env.PATH}`,
       HOME: directory,
       INSTALL_DIR: installDir,
+      AGENT_BROWSER_CDP: '9222',
       FIXTURE: fixture,
       URL_LOG: urlLog,
     },
   });
 
+  const result = install();
   assert.equal(result.status, 0, result.stderr);
   const installed = join(installDir, 'agent-browser');
   assert.equal(await readFile(installed, 'utf8'), contents);
@@ -74,7 +76,51 @@ esac
     await readFile(urlLog, 'utf8'),
     'https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7',
   );
+  await writeFile(urlLog, '');
+  await fakeCommand(commands, 'picoclaw', 'printf "%s\\n" "$@" > "$HOME/mcp-args"');
+  const mcp = install('--mcp');
+  assert.equal(mcp.status, 0, mcp.stderr);
+  assert.equal(await readFile(urlLog, 'utf8'), '', 'unchanged binary must not download again');
+  assert.equal(await readFile(join(directory, 'mcp-args'), 'utf8'),
+    `mcp\nadd\nagent-browser\n--\n${installed}\n--low-memory\nmcp\n`);
+  const updated = '#!/bin/sh\necho upgraded\n';
+  await writeFile(fixture, updated);
+  assert.equal(install().status, 0);
+  assert.equal(await readFile(installed, 'utf8'), updated);
+  const backup = join(installDir, '.agent-browser.previous');
+  await writeFile(backup, 'corrupted');
+  assert.match(install('--rollback').stderr, /Backup SHA-256 mismatch/);
+  assert.equal(await readFile(installed, 'utf8'), updated);
+  await writeFile(backup, contents);
+  await fakeCommand(commands, 'curl', 'exit 42');
+  assert.equal(install('--rollback').status, 0);
+  assert.equal(await readFile(installed, 'utf8'), contents);
+  assert.match(install('--rollback').stderr, /No previous/);
+  assert.match(install('--check').stderr, /Missing MCP tool/);
+  await writeFile(installed, `#!/bin/sh
+if [ "$1" = "--version" ]; then echo test; exit; fi
+read -r request
+case "$request" in
+  *tools/list*) echo '["agent_browser_open","agent_browser_snapshot","agent_browser_click","agent_browser_close"]' ;;
+esac
+`);
+  assert.match(install('--check').stdout, /MCP tool discovery passed/);
+});
+
+test('PicoClaw launcher preserves paths and does not store remote endpoint credentials', async (t) => {
+  const { directory, commands } = await setup(t);
   const workspace = join(directory, 'custom workspace');
+  const fixture = await fakeCommand(directory, 'binary', 'printf "%s\\n" "$@"');
+  await fakeCommand(commands, 'uname', 'if [ "$1" = -s ]; then echo Linux; else echo armv7l; fi');
+  await fakeCommand(commands, 'dpkg', 'echo armhf');
+  await fakeCommand(commands, 'getconf', 'echo "glibc 2.36"');
+  await fakeCommand(commands, 'curl', `
+while [ "$1" != "--output" ]; do url="$1"; shift; done
+case "$url" in
+  *.sha256) sha256sum "$FIXTURE" > "$2" ;;
+  *) cp "$FIXTURE" "$2" ;;
+esac
+`);
   const pico = spawnSync('bash', [installer, '--picoclaw'], {
     encoding: 'utf8',
     env: {
@@ -85,7 +131,6 @@ esac
       AGENT_BROWSER_CDP: 'https://private-endpoint.invalid',
       INSTALL_DIR: join(directory, 'bin with spaces'),
       FIXTURE: fixture,
-      URL_LOG: urlLog,
     },
   });
   assert.equal(pico.status, 0, pico.stderr);

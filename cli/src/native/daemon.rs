@@ -143,7 +143,7 @@ pub async fn run_daemon(session: &str) {
     let _ = fs::write(&pid_path, process::id().to_string());
 
     let version_path = SessionFile::Version.path_in(&socket_dir, session);
-    let _ = fs::write(&version_path, env!("CARGO_PKG_VERSION"));
+    let _ = fs::write(&version_path, crate::BUILD_VERSION);
 
     // A daemon that a `close` started runs without the ceiling. The marker
     // says so while it runs, so a later command for the session applies the

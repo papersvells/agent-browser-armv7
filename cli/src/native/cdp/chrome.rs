@@ -1046,15 +1046,50 @@ const STDERR_TAIL_LINES: usize = 64;
 /// Time the failure path waits for the stderr reader to flush before reporting.
 const STDERR_DRAIN_GRACE: Duration = Duration::from_millis(200);
 
+/// Best-effort Linux launch guard, not a limit on a running browser's memory.
+#[cfg(target_os = "linux")]
+fn check_launch_memory(meminfo: &str) -> Result<(), String> {
+    const MIN_MIB: u64 = 192;
+    let available = meminfo
+        .lines()
+        .find_map(|line| line.strip_prefix("MemAvailable:"))
+        .and_then(|value| value.trim().strip_suffix(" kB"))
+        .and_then(|value| value.parse::<u64>().ok());
+    if let Some(kib) = available.filter(|kb| *kb < MIN_MIB * 1024) {
+        return Err(format!(
+            "Low-memory mode: only {} MiB available. Free at least {MIN_MIB} MiB in total before launching Chromium or use a remote CDP browser.",
+            kib / 1024
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn launch_guard_uses_available_memory_including_reclaimable_cache() {
+    assert!(check_launch_memory("MemFree: 1 kB\nMemAvailable:   196608 kB\n").is_ok());
+    assert!(check_launch_memory("MemAvailable: 196607 kB\nSwapFree: 999999 kB").is_err());
+    assert!(check_launch_memory("MemFree: 0 kB").is_ok());
+}
+
 /// Launches Chrome and waits for its DevTools endpoint until `deadline`, which
 /// also covers the profile copy this launch needs first.
 pub fn launch_chrome(
     options: &LaunchOptions,
     deadline: std::time::Instant,
 ) -> Result<ChromeProcess, String> {
+    #[cfg(target_os = "linux")]
+    if std::env::var("AGENT_BROWSER_LOW_MEMORY").as_deref() == Ok("1") {
+        if let Ok(info) = std::fs::read_to_string("/proc/meminfo") {
+            check_launch_memory(&info)?;
+        }
+    }
     let chrome_path = match &options.executable_path {
         Some(p) => PathBuf::from(p),
         None => find_chrome().ok_or_else(|| {
+            if cfg!(all(target_os = "linux", target_arch = "arm")) {
+                return "engine_not_installed: Install system Chromium and set AGENT_BROWSER_EXECUTABLE_PATH, or use a remote CDP browser.".to_string();
+            }
             let cache_dir = crate::install::get_browsers_dir();
             format!(
                 "engine_not_installed: Chrome not found. Checked:\n  \

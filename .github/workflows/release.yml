@@ -39,6 +39,8 @@ jobs:
           pnpm --filter dashboard build
       - name: Cross-compile and verify against glibc 2.28
         run: |
+          export AGENT_BROWSER_ARMV7_RELEASE="$(node -p "require('./package.json').version")-armv7.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          echo "AGENT_BROWSER_ARMV7_RELEASE=$AGENT_BROWSER_ARMV7_RELEASE" >> "$GITHUB_ENV"
           sudo apt-get update
           sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev-armhf-cross qemu-user
           bash scripts/build-armv7.sh
@@ -46,9 +48,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v$(node -p "require('./package.json').version")-armv7.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="v$AGENT_BROWSER_ARMV7_RELEASE"
           gh release create "$tag" --target "$GITHUB_SHA" --latest --title "$tag" \
-            --notes 'Raspberry Pi OS (32-bit armhf), glibc 2.28+. Run `bash install-armv7.sh` and use system Chromium.' \
+            --notes 'Raspberry Pi OS (32-bit armhf), glibc 2.28+. Run `bash install-armv7.sh` and use system Chromium or remote CDP. Use `--check` for offline diagnostics and `--rollback` to restore the previous executable.' \
             artifacts/agent-browser-linux-armv7 artifacts/agent-browser-linux-armv7.sha256 scripts/install-armv7.sh
 
   check-release:

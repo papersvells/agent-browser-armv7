@@ -23,6 +23,12 @@ mod tls;
 mod upgrade;
 mod validation;
 
+/// Distribution builds can distinguish revisions sharing the same Cargo version.
+const BUILD_VERSION: &str = match option_env!("AGENT_BROWSER_ARMV7_RELEASE") {
+    Some(release) => release,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::env;

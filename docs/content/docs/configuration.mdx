@@ -355,7 +355,7 @@ Invalid `--max-output` and `AGENT_BROWSER_MAX_OUTPUT` values emit a warning and 
 
 On 32-bit ARM Linux with at most 1 GiB of RAM, the CLI enables `--low-memory` automatically. Set `AGENT_BROWSER_LOW_MEMORY=1` for all commands or start `agent-browser --low-memory mcp` for an MCP server. Use `--low-memory false` or `AGENT_BROWSER_LOW_MEMORY=0` to opt out. Changing profiles restarts the session daemon, so keep the setting consistent across calls.
 
-The profile defaults to `--max-sessions 1` and `--idle-timeout 90s`. Explicit limits take precedence. It rejects `tab new`, `window new`, and `click --new-tab`. Local Chromium launches request one renderer and disable extensions unless you supply extensions. This is not a hard memory cap.
+The profile defaults to `--max-sessions 1` and `--idle-timeout 90s`. Explicit limits take precedence. It rejects `tab new`, `window new`, and `click --new-tab`. Local Chromium launches request one renderer and disable extensions unless you supply extensions. On Linux, the profile refuses a new local Chromium launch when `/proc/meminfo` reports less than 192 MiB in `MemAvailable`. The check doesn't apply to remote browsers or cap memory after launch.
 
 ## Error Handling
 

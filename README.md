@@ -4,7 +4,7 @@ Control headless Chromium from the shell or [PicoClaw](https://github.com/sipeed
 
 [Latest ARMv7 release](https://github.com/papersvells/agent-browser-armv7/releases/latest) · [Install](#install) · [Connect PicoClaw](#connect-picoclaw) · [Troubleshooting](#troubleshooting) · [Commands](#commands)
 
-**Test coverage:** The published executable has run under Cortex-A7 emulation with a 1 GiB memory limit and a browser on the host. Running PicoClaw and Chromium together on a physical Raspberry Pi 2B still needs verification.
+**Test coverage:** The ARMv7 executable has run under Cortex-A7 emulation with a 1 GiB memory limit and a browser on the host. PicoClaw 0.3.1 discovered 36 MCP tools in a separate Linux x64 test. Running PicoClaw and Chromium together on a physical Raspberry Pi 2B still needs verification.
 
 ## Install
 
@@ -22,7 +22,7 @@ sudo apt update
 sudo apt install -y chromium curl
 ```
 
-Run the following as the account that runs PicoClaw. For the [workspace skill](#workspace-skill), add `--picoclaw` to the `bash` command. The CLI and MCP server work without the skill.
+Run the following as the account that runs PicoClaw. For [automatic MCP registration](#mcp-server), add `--mcp` to the `bash` command. For the [workspace skill](#workspace-skill), use `--picoclaw` instead.
 
 ```bash
 curl -fsSL https://github.com/papersvells/agent-browser-armv7/releases/latest/download/install-armv7.sh -o install-armv7.sh &&
@@ -34,6 +34,10 @@ agent-browser --version
 The [installer](scripts/install-armv7.sh) verifies the [binary](https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7) against the published [SHA-256 checksum](https://github.com/papersvells/agent-browser-armv7/releases/latest/download/agent-browser-linux-armv7.sha256) and runs `--version` before replacing `~/.local/bin/agent-browser`. Add the `export` line to `~/.profile` if new shells can't find the command.
 
 ## Quick start
+
+Run `bash install-armv7.sh --check` to see the architecture, glibc version, available RAM, free swap, and CLI version. It checks the browser version or reports a configured `AGENT_BROWSER_CDP` endpoint, then verifies MCP tool discovery. It doesn't connect to a remote browser or load a page.
+
+For a local benchmark, close active sessions and run `bash install-armv7.sh --benchmark`. It times the offline interaction below in a separate session and samples system-wide available RAM before, during, and after the test. These samples include other processes and don't measure peak Chromium memory.
 
 Test Chromium without an internet connection. This page contains one button that changes its label when clicked.
 
@@ -53,7 +57,14 @@ Choose one integration. Use the built-in Model Context Protocol (MCP) server for
 
 ### MCP server
 
-Merge this example into PicoClaw's `~/.picoclaw/config.json`. Keep your existing tools and servers. Replace `/home/pi/.local/bin/agent-browser` with the output of `command -v agent-browser` for the service account.
+If your PicoClaw version supports `picoclaw mcp add`, run the installer with `--mcp` once. It registers `agent-browser` using PicoClaw's own CLI and enables MCP. It declines to overwrite an existing entry. Check the connection with:
+
+```bash
+bash install-armv7.sh --mcp
+picoclaw mcp test agent-browser
+```
+
+For manual setup instead, merge this example into PicoClaw's `~/.picoclaw/config.json`. Keep your existing tools and servers. Replace `/home/pi/.local/bin/agent-browser` with the output of `command -v agent-browser` for the service account.
 
 ```json
 {
@@ -91,7 +102,7 @@ Restart PicoClaw to load `skills/agent-browser-armv7/SKILL.md`. Its `exec` tool 
 
 On 32-bit ARM Linux with at most 1 GiB of RAM, the CLI enables `--low-memory` automatically. To keep the profile consistent on other machines, set `AGENT_BROWSER_LOW_MEMORY=1` in the agent's environment. Set it to `0` to opt out of automatic detection. Switching profiles restarts the daemon.
 
-The profile defaults to one session per socket directory and closes it after 90 seconds of inactivity. It rejects `tab new`, `window new`, and `click --new-tab`. Local Chromium gets a request to use one renderer, but websites can still open windows or consume more memory. Prefer text snapshots and close the browser after each task. For heavy pages, [connect to a remote browser](https://agent-browser.dev/cdp-mode).
+The profile defaults to one session per socket directory and closes it after 90 seconds of inactivity. It rejects `tab new`, `window new`, and `click --new-tab`. On Linux, it refuses to start local Chromium when `MemAvailable` is below 192 MiB. This check doesn't limit memory after launch. Prefer text snapshots and close the browser after each task.
 
 ### Use a remote browser
 
@@ -114,14 +125,24 @@ Restart PicoClaw. The low-memory profile limits CLI sessions and explicit tab cr
 
 ## Update
 
-Finish active tasks first. Close the session so the next command starts the updated daemon, even when two ARMv7 releases share the same upstream version.
+Finish active tasks and close the browser first. If your version predates rollback support, download and run the latest installer from [Install](#install) once to back up your current binary. After that, use:
 
 ```bash
 agent-browser close
 agent-browser upgrade
+agent-browser --version
+bash install-armv7.sh --check
 ```
 
-`upgrade` replaces the binary only. To refresh the skill, download the latest installer again and run it with `--picoclaw`. Restart PicoClaw after updating.
+The installer checks the published digest first and skips the binary download when it matches. A replacement keeps one previous executable in the installation directory. `--version` includes the ARMv7 release suffix. To refresh the skill, download the latest installer again and run it with `--picoclaw`. Restart PicoClaw after updating.
+
+### Roll back offline
+
+Stop active tasks and close the session. Run `bash install-armv7.sh --rollback` as the original user with the same `INSTALL_DIR`. The installer verifies the backup checksum and runs `--version` before restoring it. This consumes the backup and leaves PicoClaw settings and skills in place. Restart PicoClaw.
+
+### Uninstall
+
+Close the browser. If you registered the server, run `picoclaw mcp remove agent-browser`. Remove `agent-browser`, `.agent-browser.previous`, and `.agent-browser.previous.sha256` from the installation directory (default `~/.local/bin`). If you installed the skill, remove only its `browser` and `SKILL.md` files from `skills/agent-browser-armv7` in the workspace. Restart PicoClaw.
 
 ## Troubleshooting
 
@@ -130,6 +151,7 @@ agent-browser upgrade
 | Chromium isn't found | Run `command -v chromium \|\| command -v chromium-browser`. Set `AGENT_BROWSER_EXECUTABLE_PATH` to the result in the shell or service environment. |
 | PicoClaw can't start MCP | Run the absolute path from `command` with `--version` as the PicoClaw user. Check both `enabled` fields. |
 | Session limit reached | Reuse the active session or run `agent-browser --session NAME close` with the session name from the error. |
+| Low-memory mode refuses to launch | Run `bash install-armv7.sh --check`. Free RAM or [use a remote browser](#use-a-remote-browser). Free swap doesn't count toward the launch threshold. |
 | `Skills directory not found` | The standalone binary doesn't include the upstream skill library. Use the [PicoClaw skill](#workspace-skill) or read the [core instructions](skill-data/core/SKILL.md). |
 
 ## Commands

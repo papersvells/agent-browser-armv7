@@ -18245,7 +18245,7 @@ pub(crate) async fn handle_har_stop(cmd: &Value, state: &mut DaemonState) -> Res
         "version": "1.2",
         "creator": {
             "name": "agent-browser",
-            "version": env!("CARGO_PKG_VERSION")
+            "version": crate::BUILD_VERSION
         },
         "entries": entries
     });

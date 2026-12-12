@@ -5030,8 +5030,8 @@ Usage: agent-browser upgrade
 Detects the current installation method (npm, Homebrew, or Cargo) and runs
 the appropriate update command. Displays the version change on success, or
 informs you if you are already on the latest version.
-On Linux ARMv7, reinstalls the latest fork release in the executable's
-directory after checking its SHA-256 checksum.
+  Linux ARMv7: skips identical binaries and keeps one previous executable.
+  Use bash install-armv7.sh --check for diagnostics or --rollback to restore it.
 
 Examples:
   agent-browser upgrade
@@ -6102,6 +6102,7 @@ Options:
   --max-output <chars>       Truncate page output to N chars (or AGENT_BROWSER_MAX_OUTPUT)
                              Invalid values warn and leave the existing output limit unchanged.
   --low-memory [true|false]  Default to one session and 90s idle; block new tab/window commands
+                             Linux: skip local Chrome launch below 192 MiB available RAM
   --max-sessions <n>         Refuse to start a new session daemon when n are running in the socket directory (0 = unlimited)
                              (or AGENT_BROWSER_MAX_SESSIONS)
   --allowed-domains <list>   Restrict network domains and non-HTTP document navigation; must list at least one; rejects CDP, auto-connect, profiles, restore/state replay, direct-page providers, unsafe startup args, iOS/Safari/Ladybird (or AGENT_BROWSER_ALLOWED_DOMAINS)
@@ -6464,7 +6465,7 @@ fn format_state_show_text(data: &serde_json::Value) -> Option<String> {
 }
 
 pub fn print_version() {
-    println!("agent-browser {}", env!("CARGO_PKG_VERSION"));
+    println!("agent-browser {}", crate::BUILD_VERSION);
 }
 
 #[cfg(test)]
